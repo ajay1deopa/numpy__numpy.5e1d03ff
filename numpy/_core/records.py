@@ -440,7 +440,7 @@ class recarray(ndarray):
                 return obj.view(dtype=(self.dtype.type, obj.dtype))
             return obj
         else:
-            return obj.view(ndarray)
+            return obj.view(type(self))
 
     # Save the dictionary.
     # If the attr is a field name and not in the saved dictionary
@@ -495,7 +495,7 @@ class recarray(ndarray):
                     return obj.view(dtype=(self.dtype.type, obj.dtype))
                 return obj
             else:
-                return obj.view(type=ndarray)
+                return obj.view(type=type(self))
         else:
             # return a single element
             return obj
@@ -549,7 +549,7 @@ class recarray(ndarray):
             obj = self.getfield(*res)
             if obj.dtype.names is not None:
                 return obj
-            return obj.view(ndarray)
+            return obj.view(type(self))
         else:
             return self.setfield(val, *res)
 
