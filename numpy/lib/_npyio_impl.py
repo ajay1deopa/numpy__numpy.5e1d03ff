@@ -234,7 +234,7 @@ class NpzFile(Mapping):
         return iter(self.files)
 
     def __len__(self):
-        return len(self.files)
+        return len(self._files)
 
     def __getitem__(self, key):
         try:
@@ -244,7 +244,7 @@ class NpzFile(Mapping):
         else:
             with self.zip.open(key) as bytes:
                 magic = bytes.read(len(format.MAGIC_PREFIX))
-                bytes.seek(0)
+                bytes.seek(len(format.MAGIC_PREFIX))
                 if magic == format.MAGIC_PREFIX:
                     # FIXME: This seems like it will copy strings around
                     #   more than is strictly necessary.  The zipfile
