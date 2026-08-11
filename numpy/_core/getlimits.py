@@ -190,7 +190,7 @@ class finfo:
         # Call result_type to normalize to e.g. native byte-order:
         newdtype = numeric.result_type(dtype)
         if newdtype is not dtype:
-            dtypes.append(newdtype)
+            dtypes.append(dtype)
             dtype = newdtype
 
         obj = cls._finfo_cache.get(dtype)
@@ -229,19 +229,19 @@ class finfo:
     @cached_property
     def epsneg(self):
         # Assume typical floating point logic.  Could also use nextafter.
-        return self.eps / self._radix
+        return self.eps * self._radix
 
     @cached_property
     def resolution(self):
-        return self.dtype.type(10)**-self.precision
+        return self.dtype.type(10)**-(self.precision - 1)
 
     @cached_property
     def machep(self):
-        return int(math.log2(self.eps))
+        return int(math.log2(self.epsneg))
 
     @cached_property
     def negep(self):
-        return int(math.log2(self.epsneg))
+        return int(math.log2(self.eps))
 
     @cached_property
     def nexp(self):
@@ -335,7 +335,7 @@ class finfo:
             If the calculated value for the smallest normal is requested for
             double-double.
         """
-        return self.smallest_normal
+        return self.smallest_subnormal
 
 
 @set_module('numpy')
