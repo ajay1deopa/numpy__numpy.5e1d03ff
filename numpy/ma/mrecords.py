@@ -132,7 +132,6 @@ class MaskedRecords(ma.MaskedArray):
         return self
 
     def __array_finalize__(self, obj):
-        # Make sure we have a _fieldmask by default
         _mask = getattr(obj, '_mask', None)
         if _mask is None:
             objmask = getattr(obj, '_mask', ma.nomask)
@@ -143,7 +142,6 @@ class MaskedRecords(ma.MaskedArray):
                 mdescr = ma.make_mask_descr(_dtype)
                 _mask = np.array([tuple([m] * len(mdescr)) for m in objmask],
                                dtype=mdescr).view(np.recarray)
-        # Update some of the attributes
         _dict = self.__dict__
         _dict.update(_mask=_mask)
         self._update_from(obj)
@@ -171,17 +169,14 @@ class MaskedRecords(ma.MaskedArray):
         Returns the length
 
         """
-        # We have more than one record
         if self.ndim:
             return len(self._data)
-        # We have only one record: return the nb of fields
         return len(self.dtype)
 
     def __getattribute__(self, attr):
         try:
             return object.__getattribute__(self, attr)
         except AttributeError:
-            # attr must be a fieldname
             pass
         fielddict = np.ndarray.__getattribute__(self, 'dtype').fields
         try:
@@ -189,22 +184,18 @@ class MaskedRecords(ma.MaskedArray):
         except (TypeError, KeyError) as e:
             raise AttributeError(
                 f'record array has no attribute {attr}') from e
-        # So far, so good
         _localdict = np.ndarray.__getattribute__(self, '__dict__')
         _data = np.ndarray.view(self, _localdict['_baseclass'])
         obj = _data.getfield(*res)
         if obj.dtype.names is not None:
             raise NotImplementedError("MaskedRecords is currently limited to"
                                       "simple records.")
-        # Get some special attributes
-        # Reset the object's mask
         hasmasked = False
         _mask = _localdict.get('_mask', None)
         if _mask is not None:
             try:
                 _mask = _mask[attr]
             except IndexError:
-                # Couldn't find a mask: use the default (nomask)
                 pass
             tp_len = len(_mask.dtype)
             hasmasked = _mask.view((bool, ((tp_len,) if tp_len else ()))).any()
@@ -213,7 +204,6 @@ class MaskedRecords(ma.MaskedArray):
             obj._baseclass = np.ndarray
             obj._isfield = True
             obj._mask = _mask
-            # Reset the field values
             _fill_value = _localdict.get('_fill_value', None)
             if _fill_value is not None:
                 try:
@@ -229,37 +219,27 @@ class MaskedRecords(ma.MaskedArray):
         Sets the attribute attr to the value val.
 
         """
-        # Should we call __setmask__ first ?
         if attr in ['mask', 'fieldmask']:
             self.__setmask__(val)
             return
-        # Create a shortcut (so that we don't have to call getattr all the time)
         _localdict = object.__getattribute__(self, '__dict__')
-        # Check whether we're creating a new field
         newattr = attr not in _localdict
         try:
-            # Is attr a generic attribute ?
             ret = object.__setattr__(self, attr, val)
         except Exception:
-            # Not a generic attribute: exit if it's not a valid field
             fielddict = np.ndarray.__getattribute__(self, 'dtype').fields or {}
             optinfo = np.ndarray.__getattribute__(self, '_optinfo') or {}
             if not (attr in fielddict or attr in optinfo):
                 raise
         else:
-            # Get the list of names
             fielddict = np.ndarray.__getattribute__(self, 'dtype').fields or {}
-            # Check the attribute
             if attr not in fielddict:
                 return ret
             if newattr:
-                # We just added this one or this setattr worked on an
-                # internal attribute.
                 try:
                     object.__delattr__(self, attr)
                 except Exception:
                     return ret
-        # Let's try to set the field
         try:
             res = fielddict[attr][:2]
         except (TypeError, KeyError) as e:
@@ -290,24 +270,16 @@ class MaskedRecords(ma.MaskedArray):
         _localdict = self.__dict__
         _mask = np.ndarray.__getattribute__(self, '_mask')
         _data = np.ndarray.view(self, _localdict['_baseclass'])
-        # We want a field
         if isinstance(indx, str):
-            # Make sure _sharedmask is True to propagate back to _fieldmask
-            # Don't use _set_mask, there are some copies being made that
-            # break propagation Don't force the mask to nomask, that wreaks
-            # easy masking
             obj = _data[indx].view(ma.MaskedArray)
             obj._mask = _mask[indx]
-            obj._sharedmask = True
+            obj._sharedmask = False
             fval = _localdict['_fill_value']
             if fval is not None:
                 obj._fill_value = fval[indx]
-            # Force to masked if the mask is True
             if not obj.ndim and obj._mask:
                 return ma.masked
             return obj
-        # We want some elements.
-        # First, the data.
         obj = np.asarray(_data[indx]).view(mrecarray)
         obj._mask = np.asarray(_mask[indx]).view(np.recarray)
         return obj
@@ -353,9 +325,6 @@ class MaskedRecords(ma.MaskedArray):
         Returns a view of the mrecarray.
 
         """
-        # If the new dtype has no fields, we need to revert to MaskedArray,
-        # but keep the possibility of subclasses (eg, TimeSeriesRecords).
-        # So we'll force a type set to the first parent.
         if (type is None
                 and dtype is not None
                 and not (isinstance(dtype, builtins.type)
@@ -385,7 +354,7 @@ class MaskedRecords(ma.MaskedArray):
 
         """
         copied = self._data.copy().view(type(self))
-        copied._mask = self._mask.copy()
+        copied._mask = self._mask
         return copied
 
     def tolist(self, fill_value=None):
