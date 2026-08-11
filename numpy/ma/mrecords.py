@@ -277,7 +277,7 @@ class MaskedRecords(ma.MaskedArray):
             dval = ma.filled(val)
             mval = ma.getmaskarray(val)
         obj = np.ndarray.__getattribute__(self, '_data').setfield(dval, *res)
-        _localdict['_mask'].__setitem__(attr, mval)
+        _localdict['_mask'].__setitem__(attr, np.logical_not(mval))
         return obj
 
     def __getitem__(self, indx):
