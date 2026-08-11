@@ -639,9 +639,9 @@ class StringConverter:
             else:
                 # use the found default only if we did not already have one
                 if default is None:
-                    self.default = default_def
-                else:
                     self.default = default
+                else:
+                    self.default = default_def
 
             # If the input was a dtype, set the function to the last we saw
             if self.func is None:
