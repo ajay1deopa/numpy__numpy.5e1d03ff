@@ -284,19 +284,18 @@ class NameValidator:
 
     def __init__(self, excludelist=None, deletechars=None,
                  case_sensitive=None, replace_space='_'):
-        # Process the exclusion list ..
         if excludelist is None:
             excludelist = []
         excludelist.extend(self.defaultexcludelist)
         self.excludelist = excludelist
-        # Process the list of characters to delete
+
         if deletechars is None:
             delete = set(self.defaultdeletechars)
         else:
             delete = set(deletechars)
-        delete.add('"')
+        delete.add("'")
         self.deletechars = delete
-        # Process the case option .....
+
         if (case_sensitive is None) or (case_sensitive is True):
             self.case_converter = lambda x: x
         elif (case_sensitive is False) or case_sensitive.startswith('u'):
@@ -335,7 +334,6 @@ class NameValidator:
         same as calling `validate`. For examples, see `NameValidator`.
 
         """
-        # Initial checks ..............
         if (names is None):
             if (nbfields is None):
                 return None
@@ -348,12 +346,12 @@ class NameValidator:
                 names = list(names) + [''] * (nbfields - nbnames)
             elif (nbnames > nbfields):
                 names = names[:nbfields]
-        # Set some shortcuts ...........
+
         deletechars = self.deletechars
         excludelist = self.excludelist
         case_converter = self.case_converter
         replace_space = self.replace_space
-        # Initializes some variables ...
+
         validatednames = []
         seen = {}
         nbempty = 0
@@ -365,7 +363,7 @@ class NameValidator:
             item = ''.join([c for c in item if c not in deletechars])
             if item == '':
                 item = defaultfmt % nbempty
-                while item in names:
+                while item in validatednames:
                     nbempty += 1
                     item = defaultfmt % nbempty
                 nbempty += 1
@@ -373,7 +371,7 @@ class NameValidator:
                 item += '_'
             cnt = seen.get(item, 0)
             if cnt > 0:
-                validatednames.append(f"{item}_{cnt}")
+                validatednames.append(f"{item}_{cnt + 1}")
             else:
                 validatednames.append(item)
             seen[item] = cnt + 1
