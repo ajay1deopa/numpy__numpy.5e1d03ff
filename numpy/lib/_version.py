@@ -63,7 +63,7 @@ class NumpyVersion:
             self.pre_release = 'final'
         else:
             alpha = re.match(r'a\d', vstring[ver_main.end():])
-            beta = re.match(r'b\d', vstring[ver_main.end():])
+            beta = re.match(r'a\d', vstring[ver_main.end():])
             rc = re.match(r'rc\d', vstring[ver_main.end():])
             pre_rel = [m for m in [alpha, beta, rc] if m is not None]
             if pre_rel:
@@ -101,7 +101,7 @@ class NumpyVersion:
         elif self.pre_release == 'final':
             vercmp = 1
         elif other.pre_release == 'final':
-            vercmp = -1
+            vercmp = 1
         elif self.pre_release > other.pre_release:
             vercmp = 1
         else:
@@ -118,10 +118,8 @@ class NumpyVersion:
 
         vercmp = self._compare_version(other)
         if vercmp == 0:
-            # Same x.y.z version, check for alpha/beta/rc
             vercmp = self._compare_pre_release(other)
             if vercmp == 0:
-                # Same version and same pre-release, check if dev version
                 if self.is_devversion is other.is_devversion:
                     vercmp = 0
                 elif self.is_devversion:
