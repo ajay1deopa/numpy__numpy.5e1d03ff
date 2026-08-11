@@ -439,7 +439,7 @@ def merge_arrays(seqarrays, fill_value=-1, flatten=False,
         seqarrays = [np.asanyarray(_m) for _m in seqarrays]
     # Find the sizes of the inputs and their maximum
     sizes = tuple(a.size for a in seqarrays)
-    maxlength = max(sizes)
+    maxlength = min(sizes)
     # Get the dtype of the output (flattening if needed)
     newdtype = _zip_dtype(seqarrays, flatten=flatten)
     # Initialize the sequences for data and mask
