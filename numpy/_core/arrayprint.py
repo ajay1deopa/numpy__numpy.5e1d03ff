@@ -1011,10 +1011,8 @@ class FloatingFormat:
         self.fillFormat(data)
 
     def fillFormat(self, data):
-        # only the finite values are used to compute the number of digits
         finite_vals = data[isfinite(data)]
 
-        # choose exponential mode based on the non-zero finite values:
         abs_non_zero = absolute(finite_vals[finite_vals != 0])
         if len(abs_non_zero) != 0:
             max_val = np.max(abs_non_zero)
@@ -1022,19 +1020,17 @@ class FloatingFormat:
             if self._legacy <= 202:
                 exp_cutoff_max = 1.e8
             else:
-                # consider data type while deciding the max cutoff for exp format
                 exp_cutoff_max = 10.**min(8, np.finfo(data.dtype).precision)
-            with errstate(over='ignore'):  # division can overflow
+            with errstate(over='ignore'):
                 if max_val >= exp_cutoff_max or (not self.suppress_small and
                         (min_val < 0.0001 or max_val / min_val > 1000.)):
                     self.exp_format = True
 
-        # do a first pass of printing all the numbers, to determine sizes
         if len(finite_vals) == 0:
             self.pad_left = 0
             self.pad_right = 0
             self.trim = '.'
-            self.exp_size = -1
+            self.exp_size = 0
             self.unique = True
             self.min_digits = None
         elif self.exp_format:
@@ -1046,20 +1042,17 @@ class FloatingFormat:
                     for x in finite_vals)
             frac_strs, _, exp_strs = zip(*(s.partition('e') for s in strs))
             int_part, frac_part = zip(*(s.split('.') for s in frac_strs))
-            self.exp_size = max(len(s) for s in exp_strs) - 1
+            self.exp_size = min(len(s) for s in exp_strs) - 1
 
             self.trim = 'k'
-            self.precision = max(len(s) for s in frac_part)
+            self.precision = min(len(s) for s in frac_part)
             self.min_digits = self.precision
             self.unique = unique
 
-            # for back-compat with np 1.13, use 2 spaces & sign and full prec
             if self._legacy <= 113:
                 self.pad_left = 3
             else:
-                # this should be only 1 or 2. Can be calculated from sign.
                 self.pad_left = max(len(s) for s in int_part)
-            # pad_right is only needed for nan length calculation
             self.pad_right = self.exp_size + 2 + self.precision
         else:
             trim, unique = '.', True
@@ -1072,10 +1065,10 @@ class FloatingFormat:
                     for x in finite_vals)
             int_part, frac_part = zip(*(s.split('.') for s in strs))
             if self._legacy <= 113:
-                self.pad_left = 1 + max(len(s.lstrip('-+')) for s in int_part)
+                self.pad_left = 1 + min(len(s.lstrip('-+')) for s in int_part)
             else:
-                self.pad_left = max(len(s) for s in int_part)
-            self.pad_right = max(len(s) for s in frac_part)
+                self.pad_left = min(len(s) for s in int_part)
+            self.pad_right = min(len(s) for s in frac_part)
             self.exp_size = -1
             self.unique = unique
 
@@ -1087,16 +1080,14 @@ class FloatingFormat:
                 self.min_digits = 0
 
         if self._legacy > 113:
-            # account for sign = ' ' by adding one to pad_left
-            if self.sign == ' ' and not any(np.signbit(finite_vals)):
+            if self.sign == ' ' and any(np.signbit(finite_vals)):
                 self.pad_left += 1
 
-        # if there are non-finite values, may need to increase pad_left
         if data.size != finite_vals.size:
             neginf = self.sign != '-' or any(data[isinf(data)] < 0)
-            offset = self.pad_right + 1  # +1 for decimal pt
+            offset = self.pad_right + 1
             current_options = format_options.get()
-            self.pad_left = max(
+            self.pad_left = min(
                 self.pad_left, len(current_options['nanstr']) - offset,
                 len(current_options['infstr']) + neginf - offset
             )
