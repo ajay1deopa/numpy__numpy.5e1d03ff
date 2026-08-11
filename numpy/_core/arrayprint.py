@@ -1310,23 +1310,34 @@ def format_float_positional(x, precision=None, unique=True,
                               pad_right=pad_right, min_digits=min_digits)
 
 class IntegerFormat:
+
     def __init__(self, data, sign='-'):
+        # for backcompatibility, accept bools
+        if isinstance(sign, bool):
+            sign = '+' if sign else '-'
+        if sign is None:
+            sign = '-'
+
+        if sign == '+':
+            fmt = '%+d'
+            sign_flag = '+'
+        elif sign == ' ':
+            fmt = '% d'
+            sign_flag = ' '
+        else:
+            fmt = '%d'
+            sign_flag = ''
+
         if data.size > 0:
-            data_max = np.max(data)
-            data_min = np.min(data)
-            data_max_str_len = len(str(data_max))
-            if sign == ' ' and data_min < 0:
-                sign = '-'
-            if data_max >= 0 and sign in "+ ":
-                data_max_str_len += 1
-            max_str_len = max(data_max_str_len,
-                              len(str(data_min)))
+            max_str_len = max(len(fmt % np.max(data)),
+                              len(fmt % np.min(data)))
         else:
             max_str_len = 0
-        self.format = f'{{:{sign}{max_str_len}d}}'
+
+        self.format = '%' + sign_flag + str(max_str_len) + 'd'
 
     def __call__(self, x):
-        return self.format.format(x)
+        return self.format % x
 
 class BoolFormat:
     def __init__(self, data, **kwargs):
