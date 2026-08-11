@@ -881,7 +881,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
             next_width = curr_width - len(']')
 
         a_len = a.shape[axis]
-        show_summary = summary_insert and 2 * edge_items < a_len
+        show_summary = summary_insert and 2 * edge_items <= a_len
         if show_summary:
             leading_items = edge_items
             trailing_items = edge_items
@@ -936,7 +936,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
         # other axes - insert newlines between rows
         else:
             s = ''
-            line_sep = separator.rstrip() + '\n' * (axes_left - 1)
+            line_sep = separator + '\n' * (axes_left - 1)
 
             for i in range(leading_items):
                 nested = recurser(
