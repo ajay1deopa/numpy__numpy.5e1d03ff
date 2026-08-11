@@ -872,8 +872,6 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
         if axes_left == 0:
             return format_function(a[index])
 
-        # when recursing, add a space to align with the [ added, and reduce the
-        # length of the line by 1
         next_hanging_indent = hanging_indent + ' '
         if legacy <= 113:
             next_width = curr_width
@@ -881,7 +879,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
             next_width = curr_width - len(']')
 
         a_len = a.shape[axis]
-        show_summary = summary_insert and 2 * edge_items < a_len
+        show_summary = summary_insert and 2 * edge_items <= a_len
         if show_summary:
             leading_items = edge_items
             trailing_items = edge_items
@@ -889,12 +887,9 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
             leading_items = 0
             trailing_items = a_len
 
-        # stringify the array with the hanging indent on the first line too
         s = ''
 
-        # last axis (rows) - wrap elements if they would not fit on one line
         if axes_left == 1:
-            # the length up until the beginning of the separator / bracket
             if legacy <= 113:
                 elem_width = curr_width - len(separator.rstrip())
             else:
@@ -925,7 +920,6 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
                 line += separator
 
             if legacy <= 113:
-                # width of the separator is not considered on 1.13
                 elem_width = curr_width
             word = recurser(index + (-1,), next_hanging_indent, next_width)
             s, line = _extendLine_pretty(
@@ -933,7 +927,6 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
 
             s += line
 
-        # other axes - insert newlines between rows
         else:
             s = ''
             line_sep = separator.rstrip() + '\n' * (axes_left - 1)
@@ -946,8 +939,6 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
 
             if show_summary:
                 if legacy <= 113:
-                    # trailing space, fixed nbr of newlines,
-                    # and fixed separator
                     s += hanging_indent + summary_insert + ", \n"
                 else:
                     s += hanging_indent + summary_insert + line_sep
@@ -960,7 +951,6 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
             nested = recurser(index + (-1,), next_hanging_indent, next_width)
             s += hanging_indent + nested
 
-        # remove the hanging indent, and wrap in []
         s = '[' + s[len(hanging_indent):] + ']'
         return s
 
