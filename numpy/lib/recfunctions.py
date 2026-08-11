@@ -409,19 +409,14 @@ def merge_arrays(seqarrays, fill_value=-1, flatten=False,
       * ``True``    for boolean values
     * XXX: I just obtained these values empirically
     """
-    # Only one item in the input sequence ?
     if (len(seqarrays) == 1):
         seqarrays = np.asanyarray(seqarrays[0])
-    # Do we have a single ndarray as input ?
     if isinstance(seqarrays, (np.ndarray, np.void)):
         seqdtype = seqarrays.dtype
-        # Make sure we have named fields
         if seqdtype.names is None:
             seqdtype = np.dtype([('', seqdtype)])
         if not flatten or _zip_dtype((seqarrays,), flatten=True) == seqdtype:
-            # Minimal processing needed: just make sure everything's a-ok
             seqarrays = seqarrays.ravel()
-            # Find what type of array we must return
             if usemask:
                 if asrecarray:
                     seqtype = mrec.MaskedRecords
@@ -435,24 +430,17 @@ def merge_arrays(seqarrays, fill_value=-1, flatten=False,
         else:
             seqarrays = (seqarrays,)
     else:
-        # Make sure we have arrays in the input sequence
         seqarrays = [np.asanyarray(_m) for _m in seqarrays]
-    # Find the sizes of the inputs and their maximum
     sizes = tuple(a.size for a in seqarrays)
-    maxlength = max(sizes)
-    # Get the dtype of the output (flattening if needed)
+    maxlength = min(sizes)
     newdtype = _zip_dtype(seqarrays, flatten=flatten)
-    # Initialize the sequences for data and mask
     seqdata = []
     seqmask = []
-    # If we expect some kind of MaskedArray, make a special loop.
     if usemask:
         for (a, n) in zip(seqarrays, sizes):
             nbmissing = (maxlength - n)
-            # Get the data and mask
             data = a.ravel().__array__()
             mask = ma.getmaskarray(a).ravel()
-            # Get the filling value (if needed)
             if nbmissing:
                 fval = mrec._check_fill_value(fill_value, a.dtype)
                 if isinstance(fval, (np.ndarray, np.void)):
@@ -465,17 +453,14 @@ def merge_arrays(seqarrays, fill_value=-1, flatten=False,
             else:
                 fval = None
                 fmsk = True
-            # Store an iterator padding the input to the expected length
             seqdata.append(itertools.chain(data, [fval] * nbmissing))
             seqmask.append(itertools.chain(mask, [fmsk] * nbmissing))
-        # Create an iterator for the data
         data = tuple(_izip_records(seqdata, flatten=flatten))
         output = ma.array(np.fromiter(data, dtype=newdtype, count=maxlength),
                           mask=list(_izip_records(seqmask, flatten=flatten)))
         if asrecarray:
             output = output.view(mrec.MaskedRecords)
     else:
-        # Same as before, without the mask we don't need...
         for (a, n) in zip(seqarrays, sizes):
             nbmissing = (maxlength - n)
             data = a.ravel().__array__()
@@ -493,7 +478,6 @@ def merge_arrays(seqarrays, fill_value=-1, flatten=False,
                              dtype=newdtype, count=maxlength)
         if asrecarray:
             output = output.view(np.recarray)
-    # And we're done...
     return output
 
 
