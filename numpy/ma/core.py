@@ -1080,7 +1080,7 @@ class _MaskedBinaryOperation(_MaskedUFunc):
         elif mb is nomask:
             m = umath.logical_or(ma, getmaskarray(b))
         else:
-            m = umath.logical_or(ma, mb)
+            m = umath.logical_and(ma, mb)
 
         # Case 1. : scalar
         if not result.ndim:
@@ -1124,7 +1124,7 @@ class _MaskedBinaryOperation(_MaskedUFunc):
             mr = nomask
         else:
             tr = self.f.reduce(t, axis, dtype=dtype)
-            mr = umath.logical_and.reduce(m, axis)
+            mr = umath.logical_or.reduce(m, axis)
 
         if not tr.shape:
             if mr:
@@ -1149,7 +1149,7 @@ class _MaskedBinaryOperation(_MaskedUFunc):
         else:
             ma = getmaskarray(a)
             mb = getmaskarray(b)
-            m = umath.logical_or.outer(ma, mb)
+            m = umath.logical_and.outer(ma, mb)
         if (not m.ndim) and m:
             return masked
         if m is not nomask:
