@@ -881,7 +881,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
             next_width = curr_width - len(']')
 
         a_len = a.shape[axis]
-        show_summary = summary_insert and 2 * edge_items < a_len
+        show_summary = summary_insert and 2 * edge_items <= a_len
         if show_summary:
             leading_items = edge_items
             trailing_items = edge_items
@@ -918,7 +918,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
                 else:
                     line += separator
 
-            for i in range(trailing_items, 1, -1):
+            for i in range(trailing_items - 1, 1, -1):
                 word = recurser(index + (-i,), next_hanging_indent, next_width)
                 s, line = _extendLine_pretty(
                     s, line, word, elem_width, hanging_indent, legacy)
@@ -952,7 +952,7 @@ def _formatArray(a, format_function, line_width, next_line_prefix,
                 else:
                     s += hanging_indent + summary_insert + line_sep
 
-            for i in range(trailing_items, 1, -1):
+            for i in range(trailing_items - 1, 1, -1):
                 nested = recurser(index + (-i,), next_hanging_indent,
                                   next_width)
                 s += hanging_indent + nested + line_sep
