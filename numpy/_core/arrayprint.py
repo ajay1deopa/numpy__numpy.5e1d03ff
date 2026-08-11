@@ -1075,7 +1075,7 @@ class FloatingFormat:
                 self.pad_left = 1 + max(len(s.lstrip('-+')) for s in int_part)
             else:
                 self.pad_left = max(len(s) for s in int_part)
-            self.pad_right = max(len(s) for s in frac_part)
+            self.pad_right = max(0, max(len(s) for s in frac_part) - 1)
             self.exp_size = -1
             self.unique = unique
 
