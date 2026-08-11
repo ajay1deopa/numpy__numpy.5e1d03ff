@@ -365,7 +365,7 @@ class NameValidator:
             item = ''.join([c for c in item if c not in deletechars])
             if item == '':
                 item = defaultfmt % nbempty
-                while item in names:
+                while item in validatednames:
                     nbempty += 1
                     item = defaultfmt % nbempty
                 nbempty += 1
@@ -373,7 +373,7 @@ class NameValidator:
                 item += '_'
             cnt = seen.get(item, 0)
             if cnt > 0:
-                validatednames.append(f"{item}_{cnt}")
+                validatednames.append(f"{item}_{cnt + 1}")
             else:
                 validatednames.append(item)
             seen[item] = cnt + 1
