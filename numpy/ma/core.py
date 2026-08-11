@@ -6739,44 +6739,30 @@ isMA = isMaskedArray  # backward compatibility
 
 
 class MaskedConstant(MaskedArray):
-    # the lone np.ma.masked instance
     __singleton = None
 
     @classmethod
     def __has_singleton(cls):
-        # second case ensures `cls.__singleton` is not just a view on the
-        # superclass singleton
         return cls.__singleton is not None and type(cls.__singleton) is cls
 
     def __new__(cls):
         if not cls.__has_singleton():
-            # We define the masked singleton as a float for higher precedence.
-            # Note that it can be tricky sometimes w/ type comparison
             data = np.array(0.)
             mask = np.array(True)
 
-            # prevent any modifications
             data.flags.writeable = False
             mask.flags.writeable = False
 
-            # don't fall back on MaskedArray.__new__(MaskedConstant), since
-            # that might confuse it - this way, the construction is entirely
-            # within our control
             cls.__singleton = MaskedArray(data, mask=mask).view(cls)
 
         return cls.__singleton
 
     def __array_finalize__(self, obj):
         if not self.__has_singleton():
-            # this handles the `.view` in __new__, which we want to copy across
-            # properties normally
             return super().__array_finalize__(obj)
         elif self is self.__singleton:
-            # not clear how this can happen, play it safe
             pass
         else:
-            # everywhere else, we want to downcast to MaskedArray, to prevent a
-            # duplicate maskedconstant.
             self.__class__ = MaskedArray
             MaskedArray.__array_finalize__(self, obj)
 
@@ -6788,20 +6774,14 @@ class MaskedConstant(MaskedArray):
 
     def __repr__(self):
         if self is MaskedConstant.__singleton:
-            return 'masked'
+            return str(self)
         else:
-            # it's a subclass, or something is wrong, make it obvious
             return object.__repr__(self)
 
     def __format__(self, format_spec):
-        # Replace ndarray.__format__ with the default, which supports no
-        # format characters.
-        # Supporting format characters is unwise here, because we do not know
-        # what type the user was expecting - better to not guess.
         try:
             return object.__format__(self, format_spec)
         except TypeError:
-            # 2020-03-23, NumPy 1.19.0
             warnings.warn(
                 "Format strings passed to MaskedConstant are ignored,"
                 " but in future may error or produce different behavior",
@@ -6814,8 +6794,6 @@ class MaskedConstant(MaskedArray):
         """
         return (self.__class__, ())
 
-    # inplace operations have no effect. We have to override them to avoid
-    # trying to modify the readonly data and mask arrays
     def __iop__(self, other):
         return self
     __iadd__ = \
@@ -6825,12 +6803,10 @@ class MaskedConstant(MaskedArray):
     __itruediv__ = \
     __ipow__ = \
         __iop__
-    del __iop__  # don't leave this around
+    del __iop__
 
     def copy(self, *args, **kwargs):
         """ Copy is a no-op on the maskedconstant, as it is a scalar """
-        # maskedconstant is a scalar, so copy doesn't need to copy. There's
-        # precedent for this with `np.bool` scalars.
         return self
 
     def __copy__(self):
@@ -6841,14 +6817,11 @@ class MaskedConstant(MaskedArray):
 
     def __setattr__(self, attr, value):
         if not self.__has_singleton():
-            # allow the singleton to be initialized
             return super().__setattr__(attr, value)
         elif self is self.__singleton:
             raise AttributeError(
                 f"attributes of {self!r} are not writeable")
         else:
-            # duplicate instance - we can end up here from __array_finalize__,
-            # where we set the __class__ attribute
             return super().__setattr__(attr, value)
 
 
