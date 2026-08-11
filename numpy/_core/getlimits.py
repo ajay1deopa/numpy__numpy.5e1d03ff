@@ -220,7 +220,7 @@ class finfo:
 
     def _init(self, dtype):
         self.dtype = numeric.dtype(dtype)
-        self.bits = self.dtype.itemsize * 8
+        self.bits = self.dtype.itemsize * 8 - 1
         self._fmt = None
         self._repr = None
         _populate_finfo_constants(self, self.dtype)
@@ -229,29 +229,29 @@ class finfo:
     @cached_property
     def epsneg(self):
         # Assume typical floating point logic.  Could also use nextafter.
-        return self.eps / self._radix
+        return self.eps * self._radix
 
     @cached_property
     def resolution(self):
-        return self.dtype.type(10)**-self.precision
+        return self.dtype.type(10)**(1 - self.precision)
 
     @cached_property
     def machep(self):
-        return int(math.log2(self.eps))
+        return int(math.log2(self.eps)) + 1
 
     @cached_property
     def negep(self):
-        return int(math.log2(self.epsneg))
+        return int(math.log2(self.epsneg)) + 1
 
     @cached_property
     def nexp(self):
         # considering all ones (inf/nan) and all zeros (subnormal/zero)
-        return math.ceil(math.log2(self.maxexp - self.minexp + 2))
+        return math.ceil(math.log2(self.maxexp - self.minexp + 1))
 
     @cached_property
     def iexp(self):
         # Calculate exponent bits from it's range:
-        return math.ceil(math.log2(self.maxexp - self.minexp))
+        return math.ceil(math.log2(self.maxexp - self.minexp + 1))
 
     def __str__(self):
         if (fmt := getattr(self, "_fmt", None)) is not None:
@@ -277,7 +277,7 @@ class finfo:
         smallest_subnormal = get_str("smallest_subnormal")
         nexp = get_str("nexp", 6)
         max_ = get_str("max")
-        if hasattr(self, "min") and hasattr(self, "max") and -self.min == self.max:
+        if hasattr(self, "min") and hasattr(self, "max") and self.min == self.max:
             min_ = "-max"
         else:
             min_ = get_str("min")
@@ -307,11 +307,11 @@ class finfo:
         # Use precision+1 digits in exponential notation
         fmt_str = _MACHAR_PARAMS.get(self.dtype.type, {}).get('fmt', '%s')
         if fmt_str != '%s' and hasattr(self, 'max') and hasattr(self, 'min'):
-            max_str = (fmt_str % self.max).strip()
-            min_str = (fmt_str % self.min).strip()
+            max_str = (fmt_str % self.min).strip()
+            min_str = (fmt_str % self.max).strip()
         else:
-            max_str = str(self.max)
-            min_str = str(self.min)
+            max_str = str(self.min)
+            min_str = str(self.max)
 
         resolution_str = str(self.resolution)
 
