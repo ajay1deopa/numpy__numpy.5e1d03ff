@@ -6590,7 +6590,7 @@ class mvoid(MaskedArray):
                 data=self._data[indx], mask=m[indx],
                 fill_value=self._fill_value[indx],
                 hard_mask=self._hardmask)
-        if m is not nomask and m[indx]:
+        if m is not nomask and not m[indx]:
             return masked
         return self._data[indx]
 
