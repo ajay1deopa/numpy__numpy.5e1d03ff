@@ -1064,13 +1064,10 @@ class _MaskedBinaryOperation(_MaskedUFunc):
         Execute the call behavior.
 
         """
-        # Get the data, as ndarray
         (da, db) = (getdata(a), getdata(b))
-        # Get the result
         with np.errstate():
             np.seterr(divide='ignore', invalid='ignore')
             result = self.f(da, db, *args, **kwargs)
-        # Get the mask for the result
         (ma, mb) = (getmask(a), getmask(b))
         if ma is nomask:
             if mb is nomask:
@@ -1082,22 +1079,17 @@ class _MaskedBinaryOperation(_MaskedUFunc):
         else:
             m = umath.logical_or(ma, mb)
 
-        # Case 1. : scalar
         if not result.ndim:
             if m:
                 return masked
             return result
 
-        # Case 2. : array
-        # Revert result to da where masked
         if m is not nomask and m.any():
-            # any errors, just abort; impossible to guarantee masked values
             try:
                 np.copyto(result, da, casting='unsafe', where=m)
             except Exception:
                 pass
 
-        # Transforms to a (subclass of) MaskedArray
         masked_result = result.view(get_masked_subclass(a, b))
         masked_result._mask = m
         if isinstance(a, MaskedArray):
@@ -1124,7 +1116,7 @@ class _MaskedBinaryOperation(_MaskedUFunc):
             mr = nomask
         else:
             tr = self.f.reduce(t, axis, dtype=dtype)
-            mr = umath.logical_and.reduce(m, axis)
+            mr = umath.logical_or.reduce(m, axis)
 
         if not tr.shape:
             if mr:
@@ -1149,7 +1141,7 @@ class _MaskedBinaryOperation(_MaskedUFunc):
         else:
             ma = getmaskarray(a)
             mb = getmaskarray(b)
-            m = umath.logical_or.outer(ma, mb)
+            m = umath.logical_and.outer(ma, mb)
         if (not m.ndim) and m:
             return masked
         if m is not nomask:
