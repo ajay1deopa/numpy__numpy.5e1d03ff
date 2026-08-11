@@ -6557,10 +6557,8 @@ class mvoid(MaskedArray):
                 _data._mask = mask
             else:
                 try:
-                    # Mask is already a 0D array
                     _data._mask = np.void(mask)
                 except TypeError:
-                    # Transform the mask to a void
                     mdtype = make_mask_descr(dtype)
                     _data._mask = np.array(mask, dtype=mdtype)[()]
         if fill_value is not None:
@@ -6569,7 +6567,6 @@ class mvoid(MaskedArray):
 
     @property
     def _data(self):
-        # Make sure that the _data part is a np.void
         return super()._data[()]
 
     def __getitem__(self, indx):
@@ -6579,18 +6576,11 @@ class mvoid(MaskedArray):
         """
         m = self._mask
         if isinstance(m[indx], ndarray):
-            # Can happen when indx is a multi-dimensional field:
-            # A = ma.masked_array(data=[([0,1],)], mask=[([True,
-            #                     False],)], dtype=[("A", ">i2", (2,))])
-            # x = A[0]; y = x["A"]; then y.mask["A"].size==2
-            # and we can not say masked/unmasked.
-            # The result is no longer mvoid!
-            # See also issue #6724.
             return masked_array(
                 data=self._data[indx], mask=m[indx],
                 fill_value=self._fill_value[indx],
                 hard_mask=self._hardmask)
-        if m is not nomask and m[indx]:
+        if m is not nomask and m[indx] is True:
             return masked
         return self._data[indx]
 
@@ -6672,7 +6662,6 @@ class mvoid(MaskedArray):
             if m:
                 result.append(None)
             else:
-                # .item() makes sure we return a standard Python object
                 result.append(d.item())
         return tuple(result)
 
