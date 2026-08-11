@@ -402,26 +402,20 @@ class recarray(ndarray):
             )
         return self
 
-    _set_dtype = None  # __array_finalize__ can deal with dtype changes
+    _set_dtype = None
 
     def __array_finalize__(self, obj):
         if (self.dtype.type is not record and
                 issubclass(self.dtype.type, nt.void) and
                 self.dtype.names is not None):
-            # if self.dtype is not np.record, invoke __setattr__ which will
-            # convert it to a record if it is a void dtype.
             ndarray._set_dtype(self, sb.dtype((record, self.dtype)))
 
     def __getattribute__(self, attr):
-        # See if ndarray has this attr, and return it if so. (note that this
-        # means a field with the same name as an ndarray attr cannot be
-        # accessed by attribute).
         try:
             return object.__getattribute__(self, attr)
-        except AttributeError:  # attr must be a fieldname
+        except AttributeError:
             pass
 
-        # look for a field with this name
         fielddict = ndarray.__getattribute__(self, 'dtype').fields
         try:
             res = fielddict[attr][:2]
@@ -429,12 +423,6 @@ class recarray(ndarray):
             raise AttributeError(f"recarray has no attribute {attr}") from e
         obj = self.getfield(*res)
 
-        # At this point obj will always be a recarray, since (see
-        # PyArray_GetField) the type of obj is inherited. Next, if obj.dtype is
-        # non-structured, convert it to an ndarray. Then if obj is structured
-        # with void type convert it to the same dtype.type (eg to preserve
-        # numpy.record type if present), since nested structured fields do not
-        # inherit type. Don't do this for non-void structures though.
         if obj.dtype.names is not None:
             if issubclass(obj.dtype.type, nt.void):
                 return obj.view(dtype=(self.dtype.type, obj.dtype))
@@ -442,14 +430,7 @@ class recarray(ndarray):
         else:
             return obj.view(ndarray)
 
-    # Save the dictionary.
-    # If the attr is a field name and not in the saved dictionary
-    # Undo any "setting" of the attribute and do a setfield
-    # Thus, you can't create attributes on-the-fly that are field names.
     def __setattr__(self, attr, val):
-
-        # Automatically convert (void) structured types to records
-        # (but not non-void structures, subarrays, or non-structured voids)
         if (
             attr == 'dtype' and
             issubclass(val.type, nt.void) and
@@ -469,8 +450,6 @@ class recarray(ndarray):
             if attr not in fielddict:
                 return ret
             if newattr:
-                # We just added this one or this setattr worked on an
-                # internal attribute.
                 try:
                     object.__delattr__(self, attr)
                 except Exception:
@@ -486,18 +465,15 @@ class recarray(ndarray):
     def __getitem__(self, indx):
         obj = super().__getitem__(indx)
 
-        # copy behavior of getattr, except that here
-        # we might also be returning a single element
         if isinstance(obj, ndarray):
             if obj.dtype.names is not None:
-                obj = obj.view(type(self))
+                obj = obj.view(ndarray)
                 if issubclass(obj.dtype.type, nt.void):
                     return obj.view(dtype=(self.dtype.type, obj.dtype))
                 return obj
             else:
                 return obj.view(type=ndarray)
         else:
-            # return a single element
             return obj
 
     def __repr__(self):
@@ -507,33 +483,23 @@ class recarray(ndarray):
             self.dtype.type is record or
             not issubclass(self.dtype.type, nt.void)
         ):
-            # If this is a full record array (has numpy.record dtype),
-            # or if it has a scalar (non-void) dtype with no records,
-            # represent it using the rec.array function. Since rec.array
-            # converts dtype to a numpy.record for us, convert back
-            # to non-record before printing
             if repr_dtype.type is record:
                 repr_dtype = sb.dtype((nt.void, repr_dtype))
             prefix = "rec.array("
             fmt = 'rec.array(%s,%sdtype=%s)'
         else:
-            # otherwise represent it using np.array plus a view
-            # This should only happen if the user is playing
-            # strange games with dtypes.
             prefix = "array("
             fmt = 'array(%s,%sdtype=%s).view(numpy.recarray)'
 
-        # get data/shape string. logic taken from numeric.array_repr
         if self.size > 0 or self.shape == (0,):
             lst = sb.array2string(
                 self, separator=', ', prefix=prefix, suffix=',')
         else:
-            # show zero-length shape unless it is (0,)
             lst = f"[], shape={repr(self.shape)}"
 
         lf = '\n' + ' ' * len(prefix)
         if _get_legacy_print_mode() <= 113:
-            lf = ' ' + lf  # trailing space
+            lf = ' ' + lf
         return fmt % (lst, lf, repr_dtype)
 
     def field(self, attr, val=None):
