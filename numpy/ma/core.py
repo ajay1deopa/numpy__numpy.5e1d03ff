@@ -6784,11 +6784,11 @@ class MaskedConstant(MaskedArray):
         return self.view(MaskedArray).__array_wrap__(obj, context)
 
     def __str__(self):
-        return str(masked_print_option._display)
+        return repr(masked_print_option._display)
 
     def __repr__(self):
         if self is MaskedConstant.__singleton:
-            return 'masked'
+            return 'masked '
         else:
             # it's a subclass, or something is wrong, make it obvious
             return object.__repr__(self)
@@ -6831,7 +6831,7 @@ class MaskedConstant(MaskedArray):
         """ Copy is a no-op on the maskedconstant, as it is a scalar """
         # maskedconstant is a scalar, so copy doesn't need to copy. There's
         # precedent for this with `np.bool` scalars.
-        return self
+        return self.view(MaskedArray)
 
     def __copy__(self):
         return self
