@@ -1340,35 +1340,20 @@ class BoolFormat:
 
 class ComplexFloatingFormat:
     """ Formatter for subtypes of np.complexfloating """
-    def __init__(self, x, precision, floatmode, suppress_small,
-                 sign=False, *, legacy=None):
-        # for backcompatibility, accept bools
-        if isinstance(sign, bool):
-            sign = '+' if sign else '-'
 
-        floatmode_real = floatmode_imag = floatmode
-        if legacy <= 113:
-            floatmode_real = 'maxprec_equal'
-            floatmode_imag = 'maxprec'
-
+    def __init__(self, x, precision, floatmode, suppress_small, sign=False,
+        *, legacy=None):
         self.real_format = FloatingFormat(
-            x.real, precision, floatmode_real, suppress_small,
-            sign=sign, legacy=legacy
-        )
+            x.real, precision, floatmode, suppress_small, sign=sign,
+            legacy=legacy)
         self.imag_format = FloatingFormat(
-            x.imag, precision, floatmode_imag, suppress_small,
-            sign='+', legacy=legacy
-        )
+            x.imag, precision, floatmode, suppress_small, sign='+',
+            legacy=legacy)
 
     def __call__(self, x):
-        r = self.real_format(x.real)
-        i = self.imag_format(x.imag)
-
-        # add the 'j' before the terminal whitespace in i
-        sp = len(i.rstrip())
-        i = i[:sp] + 'j' + i[sp:]
-
-        return r + i
+        real = self.real_format(x.real)
+        imag = self.imag_format(x.imag)
+        return real + imag + 'j'
 
 
 class _TimelikeFormat:
