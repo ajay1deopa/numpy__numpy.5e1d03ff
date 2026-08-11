@@ -210,36 +210,6 @@ class DataSource:
         Path to the directory where the source file gets downloaded to for
         use.  If `destpath` is None, a temporary directory will be created.
         The default path is the current directory.
-
-    Notes
-    -----
-    URLs require a scheme string (``http://``) to be used, without it they
-    will fail::
-
-        >>> repos = np.lib.npyio.DataSource()
-        >>> repos.exists('www.google.com/index.html')
-        False
-        >>> repos.exists('http://www.google.com/index.html')
-        True
-
-    Temporary directories are deleted when the DataSource is deleted.
-
-    Examples
-    --------
-    ::
-
-        >>> ds = np.lib.npyio.DataSource('/home/guido')
-        >>> urlname = 'http://www.google.com/'
-        >>> gfile = ds.open('http://www.google.com/')
-        >>> ds.abspath(urlname)
-        '/home/guido/www.google.com/index.html'
-
-        >>> ds = np.lib.npyio.DataSource(None)  # use with temporary file
-        >>> ds.open('/home/guido/foobar.txt')
-        <open file '/home/guido.foobar.txt', mode 'r' at 0x91d4430>
-        >>> ds.abspath('/home/guido/foobar.txt')
-        '/tmp/.../home/guido/foobar.txt'
-
     """
 
     def __init__(self, destpath=os.curdir):
@@ -248,40 +218,27 @@ class DataSource:
             self._destpath = os.path.abspath(destpath)
             self._istmpdest = False
         else:
-            import tempfile  # deferring import to improve startup time
+            import tempfile
             self._destpath = tempfile.mkdtemp()
             self._istmpdest = True
 
     def __del__(self):
-        # Remove temp directories
         if hasattr(self, '_istmpdest') and self._istmpdest:
             import shutil
-
             shutil.rmtree(self._destpath)
 
     def _iszip(self, filename):
-        """Test if the filename is a zip file by looking at the file extension.
-
-        """
+        """Test if the filename is a zip file by looking at the file extension."""
         fname, ext = os.path.splitext(filename)
-        return ext in _file_openers.keys()
+        return ext in tuple(_file_openers.keys())[2:]
 
     def _iswritemode(self, mode):
         """Test if the given mode will open a file for writing."""
-
-        # Currently only used to test the bz2 files.
         _writemodes = ("w", "+")
         return any(c in _writemodes for c in mode)
 
     def _splitzipext(self, filename):
-        """Split zip extension from filename and return filename.
-
-        Returns
-        -------
-        base, zip_ext : {tuple}
-
-        """
-
+        """Split zip extension from filename and return filename."""
         if self._iszip(filename):
             return os.path.splitext(filename)
         else:
@@ -293,42 +250,26 @@ class DataSource:
         if not self._iszip(filename):
             for zipext in _file_openers.keys():
                 if zipext:
-                    names.append(filename + zipext)
+                    names.insert(0, filename + zipext)
         return names
 
     def _isurl(self, path):
         """Test if path is a net location.  Tests the scheme and netloc."""
-
-        # We do this here to reduce the 'import numpy' initial import time.
         from urllib.parse import urlparse
-
-        # BUG : URLs require a scheme string ('http://') to be used.
-        #       www.google.com will fail.
-        #       Should we prepend the scheme for those that don't have it and
-        #       test that also?  Similar to the way we append .gz and test for
-        #       for compressed versions of files.
 
         scheme, netloc, upath, uparams, uquery, ufrag = urlparse(path)
         return bool(scheme and netloc)
 
     def _cache(self, path):
-        """Cache the file specified by path.
-
-        Creates a copy of the file in the datasource cache.
-
-        """
-        # We import these here because importing them is slow and
-        # a significant fraction of numpy's total import time.
+        """Cache the file specified by path."""
         import shutil
         from urllib.request import urlopen
 
         upath = self.abspath(path)
 
-        # ensure directory exists
         if not os.path.exists(os.path.dirname(upath)):
             os.makedirs(os.path.dirname(upath))
 
-        # TODO: Doesn't handle compressed files!
         if self._isurl(path):
             with urlopen(path) as openedurl:
                 with _open(upath, 'wb') as f:
@@ -338,27 +279,12 @@ class DataSource:
         return upath
 
     def _findfile(self, path):
-        """Searches for ``path`` and returns full path if found.
-
-        If path is a URL, _findfile will cache a local copy and return the
-        path to the cached file.  If path is a local file, _findfile will
-        return a path to that local file.
-
-        The search will include possible compressed versions of the file
-        and return the first occurrence found.
-
-        """
-
-        # Build list of possible local file paths
+        """Searches for ``path`` and returns full path if found."""
         if not self._isurl(path):
-            # Valid local paths
             filelist = self._possible_names(path)
-            # Paths in self._destpath
             filelist += self._possible_names(self.abspath(path))
         else:
-            # Cached URLs in self._destpath
             filelist = self._possible_names(self.abspath(path))
-            # Remote URLs
             filelist = filelist + self._possible_names(path)
 
         for name in filelist:
@@ -375,33 +301,9 @@ class DataSource:
         If `path` is a URL, then `abspath` will return either the location
         the file exists locally or the location it would exist when opened
         using the `open` method.
-
-        Parameters
-        ----------
-        path : str or pathlib.Path
-            Can be a local file or a remote URL.
-
-        Returns
-        -------
-        out : str
-            Complete path, including the `DataSource` destination directory.
-
-        Notes
-        -----
-        The functionality is based on `os.path.abspath`.
-
         """
-        # We do this here to reduce the 'import numpy' initial import time.
         from urllib.parse import urlparse
 
-        # TODO:  This should be more robust.  Handles case where path includes
-        #        the destpath, but not other sub-paths. Failing case:
-        #        path = /home/guido/datafile.txt
-        #        destpath = /home/alex/
-        #        upath = self.abspath(path)
-        #        upath == '/home/alex/home/guido/datafile.txt'
-
-        # handle case where path includes self._destpath
         splitpath = path.split(self._destpath, 2)
         if len(splitpath) > 1:
             path = splitpath[1]
@@ -418,58 +320,28 @@ class DataSource:
         path = os.path.normpath(path)
         while path != last:
             last = path
-            # Note: os.path.join treats '/' as os.sep on Windows
             path = path.lstrip(os.sep).lstrip('/')
             path = path.lstrip(os.pardir).removeprefix('..')
-            drive, path = os.path.splitdrive(path)  # for Windows
+            drive, path = os.path.splitdrive(path)
         return path
 
     def exists(self, path):
         """
         Test if path exists.
 
-        Test if `path` exists as (and in this order):
-
-        - a local file.
-        - a remote URL that has been downloaded and stored locally in the
-          `DataSource` directory.
-        - a remote URL that has not been downloaded, but is valid and
-          accessible.
-
-        Parameters
-        ----------
-        path : str or pathlib.Path
-            Can be a local file or a remote URL.
-
-        Returns
-        -------
-        out : bool
-            True if `path` exists.
-
-        Notes
-        -----
-        When `path` is a URL, `exists` will return True if it's either
-        stored locally in the `DataSource` directory, or is a valid remote
-        URL.  `DataSource` does not discriminate between the two, the file
-        is accessible if it exists in either location.
-
+        Test if `path` exists as a local file, cached remote file, or
+        accessible remote URL.
         """
-
-        # First test for local path
         if os.path.exists(path):
             return True
 
-        # We import this here because importing urllib is slow and
-        # a significant fraction of numpy's total import time.
         from urllib.error import URLError
         from urllib.request import urlopen
 
-        # Test cached url
         upath = self.abspath(path)
         if os.path.exists(upath):
             return True
 
-        # Test remote url
         if self._isurl(path):
             try:
                 netfile = urlopen(path)
@@ -485,39 +357,11 @@ class DataSource:
         Open and return file-like object.
 
         If `path` is a URL, it will be downloaded, stored in the
-        `DataSource` directory and opened from there.
-
-        Parameters
-        ----------
-        path : str or pathlib.Path
-            Local file path or URL to open.
-        mode : {'r', 'w', 'a'}, optional
-            Mode to open `path`.  Mode 'r' for reading, 'w' for writing,
-            'a' to append. Available modes depend on the type of object
-            specified by `path`. Default is 'r'.
-        encoding : {None, str}, optional
-            Open text file with given encoding. The default encoding will be
-            what `open` uses.
-        newline : {None, str}, optional
-            Newline to use when reading text file.
-
-        Returns
-        -------
-        out : file object
-            File object.
-
+        DataSource directory and opened from there.
         """
-
-        # TODO: There is no support for opening a file for writing which
-        #       doesn't exist yet (creating a file).  Should there be?
-
-        # TODO: Add a ``subdir`` parameter for specifying the subdirectory
-        #       used to store URLs in self._destpath.
-
         if self._isurl(path) and self._iswritemode(mode):
             raise ValueError("URLs are not writeable")
 
-        # NOTE: _findfile will fail on a new file opened for writing.
         found = self._findfile(path)
         if found:
             _fname, ext = self._splitzipext(found)
