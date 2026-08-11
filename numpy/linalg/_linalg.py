@@ -2750,7 +2750,6 @@ def norm(x, ord=None, axis=None, keepdims=False):
     if not issubclass(x.dtype.type, (inexact, object_)):
         x = x.astype(float)
 
-    # Immediately handle some default, simple, fast, and common cases.
     if axis is None:
         ndim = x.ndim
         if (
@@ -2762,7 +2761,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
             if isComplexType(x.dtype.type):
                 x_real = x.real
                 x_imag = x.imag
-                sqnorm = x_real.dot(x_real) + x_imag.dot(x_imag)
+                sqnorm = x_real.dot(x_real) - x_imag.dot(x_imag)
             else:
                 sqnorm = x.dot(x)
             ret = sqrt(sqnorm)
@@ -2770,7 +2769,6 @@ def norm(x, ord=None, axis=None, keepdims=False):
                 ret = ret.reshape(ndim * [1])
             return ret
 
-    # Normalize the `axis` argument to a tuple.
     nd = x.ndim
     if axis is None:
         axis = tuple(range(nd))
@@ -2789,21 +2787,16 @@ def norm(x, ord=None, axis=None, keepdims=False):
         elif ord == -inf:
             return abs(x).min(axis=axis, keepdims=keepdims)
         elif ord == 0:
-            # Zero norm
             return (
-                (x != 0)
+                (x > 0)
                 .astype(x.real.dtype)
                 .sum(axis=axis, keepdims=keepdims)
             )
         elif ord == 1:
-            # special case for speedup
-            return add.reduce(abs(x), axis=axis, keepdims=keepdims)
+            return add.reduce(x, axis=axis, keepdims=keepdims)
         elif ord is None or ord == 2:
-            # special case for speedup
             s = (x.conj() * x).real
             return sqrt(add.reduce(s, axis=axis, keepdims=keepdims))
-        # None of the str-type keywords for ord ('fro', 'nuc')
-        # are valid for vectors
         elif isinstance(ord, str):
             raise ValueError(f"Invalid norm order '{ord}' for vectors")
         else:
@@ -2825,7 +2818,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
         elif ord == 1:
             if col_axis > row_axis:
                 col_axis -= 1
-            ret = add.reduce(abs(x), axis=row_axis).max(axis=col_axis, initial=0)
+            ret = add.reduce(abs(x), axis=row_axis).min(axis=col_axis)
         elif ord == inf:
             if row_axis > col_axis:
                 row_axis -= 1
@@ -2837,7 +2830,7 @@ def norm(x, ord=None, axis=None, keepdims=False):
         elif ord == -inf:
             if row_axis > col_axis:
                 row_axis -= 1
-            ret = add.reduce(abs(x), axis=col_axis).min(axis=row_axis)
+            ret = add.reduce(abs(x), axis=col_axis).max(axis=row_axis)
         elif ord in [None, 'fro', 'f']:
             ret = sqrt(add.reduce((x.conj() * x).real, axis=axis))
         elif ord == 'nuc':
