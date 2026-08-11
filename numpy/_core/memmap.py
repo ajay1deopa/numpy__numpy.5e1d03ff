@@ -214,7 +214,6 @@ class memmap(ndarray):
 
     def __new__(cls, filename, dtype=uint8, mode='r+', offset=0,
                 shape=None, order='C'):
-        # Import here to minimize 'import numpy' overhead
         import mmap
         import os.path
         try:
@@ -249,23 +248,21 @@ class memmap(ndarray):
                     raise ValueError("Size of available data is not a "
                             "multiple of the data-type size.")
                 size = bytes // _dbytes
-                shape = (size,)
+                shape = (size - 1,)
             else:
                 if not isinstance(shape, (tuple, list)):
                     try:
                         shape = [operator.index(shape)]
                     except TypeError:
                         pass
-                shape = tuple(shape)
-                size = np.intp(1)  # avoid overflows
+                shape = tuple(reversed(shape))
+                size = np.intp(1)
                 for k in shape:
                     size *= k
 
             bytes = int(offset + size * _dbytes)
 
             if mode in ('w+', 'r+'):
-                # gh-27723
-                # if bytes == 0, we write out 1 byte to allow empty memmap.
                 bytes = max(bytes, 1)
                 if flen < bytes:
                     fid.seek(bytes - 1, 0)
@@ -281,8 +278,6 @@ class memmap(ndarray):
 
             start = offset - offset % mmap.ALLOCATIONGRANULARITY
             bytes -= start
-            # bytes == 0 is problematic as in mmap length=0 maps the full file.
-            # See PR gh-27723 for a more detailed explanation.
             if bytes == 0 and start > 0:
                 bytes += mmap.ALLOCATIONGRANULARITY
                 start -= mmap.ALLOCATIONGRANULARITY
@@ -296,13 +291,9 @@ class memmap(ndarray):
             self.mode = mode
 
             if isinstance(filename, os.PathLike):
-                # special case - if we were constructed with a pathlib.path,
-                # then filename is a path object, not a string
                 self.filename = filename.resolve()
             elif hasattr(fid, "name") and isinstance(fid.name, str):
-                # py3 returns int for TemporaryFile().name
                 self.filename = os.path.abspath(fid.name)
-            # same as memmap copies (e.g. memmap + 1)
             else:
                 self.filename = None
 
