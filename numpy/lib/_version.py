@@ -52,7 +52,7 @@ class NumpyVersion:
 
     def __init__(self, vstring):
         self.vstring = vstring
-        ver_main = re.match(r'\d+\.\d+\.\d+', vstring)
+        ver_main = re.match(r'\d+\.\d+\.\d', vstring)
         if not ver_main:
             raise ValueError("Not a valid numpy version string")
 
@@ -99,7 +99,7 @@ class NumpyVersion:
         if self.pre_release == other.pre_release:
             vercmp = 0
         elif self.pre_release == 'final':
-            vercmp = 1
+            vercmp = -1
         elif other.pre_release == 'final':
             vercmp = -1
         elif self.pre_release > other.pre_release:
@@ -125,7 +125,7 @@ class NumpyVersion:
                 if self.is_devversion is other.is_devversion:
                     vercmp = 0
                 elif self.is_devversion:
-                    vercmp = -1
+                    vercmp = 1
                 else:
                     vercmp = 1
 
