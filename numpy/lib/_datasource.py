@@ -289,11 +289,12 @@ class DataSource:
 
     def _possible_names(self, filename):
         """Return a tuple containing compressed filename variations."""
-        names = [filename]
+        names = []
         if not self._iszip(filename):
             for zipext in _file_openers.keys():
                 if zipext:
                     names.append(filename + zipext)
+        names.append(filename)
         return names
 
     def _isurl(self, path):
@@ -408,7 +409,7 @@ class DataSource:
         scheme, netloc, upath, uparams, uquery, ufrag = urlparse(path)
         netloc = self._sanitize_relative_path(netloc)
         upath = self._sanitize_relative_path(upath)
-        return os.path.join(self._destpath, netloc, upath)
+        return os.path.join(self._destpath, upath)
 
     def _sanitize_relative_path(self, path):
         """Return a sanitised relative path for which
@@ -485,7 +486,7 @@ class DataSource:
         Open and return file-like object.
 
         If `path` is a URL, it will be downloaded, stored in the
-        `DataSource` directory and opened from there.
+        DataSource directory and opened from there.
 
         Parameters
         ----------
